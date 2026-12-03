@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Company AI Assistant</title><link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="brand"><span class="logo">AI</span><div><b>Company AI</b><small>Knowledge workspace</small></div></div>
+  <button class="new-chat" id="newChat">＋ New conversation</button>
+  <p class="section-label">KNOWLEDGE BASE</p>
+  <label class="upload" for="fileInput">＋ Upload a document</label>
+  <input id="fileInput" type="file" accept=".pdf,.docx,.txt,.md" hidden>
+  <p id="uploadStatus" class="status"></p>
+  <p class="section-label">TRY A SAMPLE</p>
+  <button class="quick" data-prompt="What is the status of order ORD-1002?">Track order ORD-1002</button>
+  <button class="quick" data-prompt="Show me the customers in the sample dataset.">Show sample customers</button>
+  <button class="quick" data-prompt="Which orders are still pending?">Find pending orders</button>
+  <button class="quick" data-prompt="Summarize the uploaded company documents.">Summarize company documents</button>
+  <div class="sidebar-foot"><span class="dot"></span> Grounded lookups<p>Azure answers are generated only when document or business-record context is available.</p></div>
+</aside>
+<main class="main">
+<header class="topbar"><div><small>AI WORKSPACE</small><h1>Knowledge Assistant</h1></div><span class="model"><i class="dot"></i> Grounded · LangGraph</span></header>
+<section class="chat" id="chat">
+  <div class="welcome" id="welcome"><div class="spark">✦</div><small>AGENTIC RAG + AZURE OPENAI</small>
+  <h2>How can I help you today?</h2><p>Ask about indexed company documents or sample business records. Calculations and current time are handled by tools.</p>
+  <div class="cards">
+    <button data-prompt="What is the status of order ORD-1002?"><b>Track an order</b><span>Check an order's current status</span></button>
+    <button data-prompt="Show me the customers in the sample dataset."><b>Explore customers</b><span>Look through sample customer records</span></button>
+    <button data-prompt="Which orders are still pending?"><b>Find pending orders</b><span>Identify orders needing attention</span></button>
+    <button data-prompt="How do I upload and search company documents?"><b>Ask about documents</b><span>Use your uploaded knowledge base</span></button>
+  </div></div><div class="messages" id="messages" aria-live="polite"></div>
+</section>
+<footer class="composer-wrap"><form id="form" class="composer"><textarea id="input" rows="1" maxlength="6000" placeholder="Message your AI assistant..." aria-label="Message"></textarea><button id="send" aria-label="Send">↑</button></form><p class="note">AI-generated responses can contain mistakes. Verify important business information.</p></footer>
+</main></div>
+<script>
+const form=document.querySelector("#form"),input=document.querySelector("#input"),send=document.querySelector("#send");
+const messages=document.querySelector("#messages"),welcome=document.querySelector("#welcome");
+function addMessage(role,text,sources=[]){
+ welcome.hidden=true;const row=document.createElement("article");row.className="message "+role;
+ const avatar=document.createElement("span");avatar.className="avatar";avatar.textContent=role==="user"?"You":"AI";
+ const body=document.createElement("div");body.className="body";const label=document.createElement("small");
+ label.textContent=role==="user"?"YOU":"LANGGRAPH ASSISTANT";const content=document.createElement("div");
+ content.className="content";content.textContent=text;body.append(label,content);
+ if(sources.length){const src=document.createElement("div");src.className="sources";src.textContent="Sources: "+sources.map(s=>s.filename+(s.page?" · page "+s.page:"")).join(", ");body.append(src);}
+ row.append(avatar,body);messages.append(row);messages.scrollTop=messages.scrollHeight;return row;
+}
+async function sendMessage(value){
+ const question=value.trim();if(!question||send.disabled)return;addMessage("user",question);
+ input.value="";input.style.height="auto";send.disabled=true;send.textContent="…";
+ const pending=addMessage("assistant","Thinking through your request…");
+ try{const response=await fetch("/api/v1/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question})});
+ const data=await response.json();pending.remove();if(!response.ok)throw new Error(data.detail||"Request failed");
+ addMessage("assistant",data.answer||"No answer returned.",data.sources||[]);
+ }catch(e){pending.remove();addMessage("assistant","Sorry, I couldn't complete that request. "+e.message);}
+ finally{send.disabled=false;send.textContent="↑";input.focus();}
+}
+form.addEventListener("submit",e=>{e.preventDefault();sendMessage(input.value);});
+input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,150)+"px";});
+input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
+document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>sendMessage(b.dataset.prompt)));
+document.querySelector("#newChat").addEventListener("click",()=>{messages.replaceChildren();welcome.hidden=false;input.value="";input.focus();});
+document.querySelector("#fileInput").addEventListener("change",async e=>{
+ const file=e.target.files[0];if(!file)return;const status=document.querySelector("#uploadStatus");
+ status.textContent="Uploading and indexing "+file.name+"…";
+ try{const formData=new FormData();formData.append("file",file);
+ const response=await fetch("/api/v1/documents/upload",{method:"POST",body:formData});const data=await response.json();
+ if(!response.ok)throw new Error(data.detail||"Upload failed");
+ status.textContent=`Indexed ${data.filename}: ${data.chunks_indexed} chunks.`;
+ }catch(err){status.textContent="Upload failed: "+err.message;}finally{e.target.value="";}
+});
+</script>
+</body></html>

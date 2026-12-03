@@ -1,0 +1,93 @@
+# Company AI Knowledge Assistant
+
+Built by extending the uploaded `langgraph-azure-starter` reference project. It preserves the starter's FastAPI + LangGraph + Azure OpenAI v1 + dark chat UI and a fictional sample dataset of 100 customers and 200 orders, then adds document ingestion and ChromaDB retrieval.
+
+## Features
+
+- Local intent routing to uploaded documents, structured business data, or deterministic tools
+- Azure OpenAI v1 chat via `ChatOpenAI` and `use_responses_api=True`, called only when retrieved context is available
+- Local Hugging Face embeddings for ChromaDB retrieval
+- ChromaDB persistent vector store
+- PDF, DOCX, TXT, Markdown upload
+- FastAPI API and browser chat UI
+- Source filename/page metadata returned for document answers
+
+## Azure configuration
+
+Azure is used only to generate answers from retrieved document or business-record context. Document embeddings run locally with Hugging Face; no Azure embedding deployment is needed.
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit `.env`:
+- `AZURE_OPENAI_BASE_URL`: e.g. `https://azure-openai-shop.openai.azure.com/openai/v1/`
+- `AZURE_OPENAI_API_KEY`: resource key
+- `AZURE_OPENAI_DEPLOYMENT`: chat deployment name, currently `gpt-5.4-mini`
+
+Do not put the model family name here unless it is also the deployment name. Never commit `.env`.
+
+## Install and run (PowerShell)
+
+```powershell
+uv sync
+uv run uvicorn app.web:app --reload
+```
+
+Open http://127.0.0.1:8000. Swagger docs: http://127.0.0.1:8000/docs.
+
+## API
+
+- `GET /health`
+- `POST /api/v1/documents/upload` multipart field `file`
+- `POST /api/v1/chat` JSON `{"question":"What is our leave policy?"}`
+
+See [TOOLS.md](./TOOLS.md) for descriptions, inputs, and outputs for all registered tools.
+
+Upload via Swagger or UI. Document questions use ChromaDB; customer/order questions use the local JSON records. The registered toolset includes customer and order lookups, filtered customer/order lists, sales and product summaries, date-range order search, calculations, and current date/time. Other requests search the vector database, and if no document context is found the app returns a fallback without calling Azure.
+
+## Azure smoke tests
+
+Chat test:
+
+```python
+from openai import OpenAI
+from app.config import get_settings
+s = get_settings()
+client = OpenAI(base_url=s.base_url, api_key=s.api_key)
+r = client.chat.completions.create(
+    model=s.chat_deployment,
+    messages=[{"role":"user","content":"Say hello"}]
+)
+print(r.choices[0].message.content)
+```
+
+Local embedding test:
+
+```python
+from app.services.vector_store import get_embeddings
+v = get_embeddings().embed_query("embedding connectivity test")
+print("Embedding dimensions:", len(v))
+```
+
+## Tests
+
+```powershell
+uv run pytest
+```
+
+## Workflow
+
+```text
+START -> local classify
+  documents     -> vector retrieval -> grounded Azure answer or fallback -> END
+  business_data -> business tool -> grounded Azure answer or fallback -> END
+  calculation   -> calculator tool -> END
+  date/time     -> datetime tool -> END
+```
+
+The classifier does not call Azure. Azure receives a request only after the selected retrieval path supplies non-empty context; unmatched document and business queries return a fallback directly.
+
+## Important production gaps
+
+This is a development starter. Before production add authentication, authorization, tenant isolation, persistent conversation memory/checkpointing, document ownership and deletion, malware scanning, file quotas, rate limiting, audit logs, observability, and evaluation of retrieval quality. The sample customer/order data is fictional.
