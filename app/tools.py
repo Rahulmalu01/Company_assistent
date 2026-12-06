@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from langchain_core.tools import tool
 
 from app.data import load_sample_data
+from app.services.weather import get_weather_impl
 
 # --------------------------------------------------
 # BUSINESS DATA SEARCH
@@ -308,6 +309,13 @@ def get_current_datetime() -> str:
     now = datetime.now(ZoneInfo("Asia/Kolkata"))
     return now.strftime("%d-%m-%Y %I:%M:%S %p IST")
 
+
+@tool
+def get_weather(location: str) -> str:
+    """Get current conditions and today's forecast for a city or location."""
+    return get_weather_impl(location)
+
+
 # --------------------------------------------------
 # TOOL REGISTRY
 # --------------------------------------------------
@@ -321,5 +329,6 @@ TOOLS = [
     summarize_products,
     get_orders_by_date_range,
     calculate,
-    get_current_datetime
+    get_current_datetime,
+    get_weather,
 ]

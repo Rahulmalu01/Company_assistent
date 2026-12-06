@@ -19,6 +19,9 @@ class Settings:
     retrieval_k: int
     documents_path: str
     hf_token: str = ""
+    deepl_api_key: str = ""
+    deepl_api_url: str = "https://api-free.deepl.com"
+    document_language: str = "EN"
 
 def get_settings() -> Settings:
     """Load application configuration.
@@ -77,6 +80,14 @@ def get_settings() -> Settings:
             "DOCUMENTS_DIRECTORY",
             "./documents"
         ).strip(),
+        deepl_api_key=os.getenv("DEEPL_API_KEY", "").strip(),
+        deepl_api_url=os.getenv(
+            "DEEPL_API_URL",
+            "https://api-free.deepl.com",
+        ).strip().rstrip("/") or "https://api-free.deepl.com",
+        document_language=(
+            os.getenv("DOCUMENT_LANGUAGE", "EN").strip().upper() or "EN"
+        ),
     )
 
 

@@ -35,6 +35,7 @@ def test_additional_tools_are_registered():
         "summarize_sales",
         "summarize_products",
         "get_orders_by_date_range",
+        "get_weather",
     }.issubset({registered_tool.name for registered_tool in TOOLS})
 
 

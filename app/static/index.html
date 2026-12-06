@@ -32,7 +32,7 @@
     <button data-prompt="How do I upload and search company documents?"><b>Ask about documents</b><span>Use your uploaded knowledge base</span></button>
   </div></div><div class="messages" id="messages" aria-live="polite"></div>
 </section>
-<footer class="composer-wrap"><form id="form" class="composer"><textarea id="input" rows="1" maxlength="6000" placeholder="Message your AI assistant..." aria-label="Message"></textarea><button id="send" aria-label="Send">↑</button></form><p class="note">AI-generated responses can contain mistakes. Verify important business information.</p></footer>
+<footer class="composer-wrap"><form id="form" class="composer"><textarea id="input" rows="1" maxlength="6000" placeholder="Message your AI assistant..." aria-label="Message"></textarea><select id="responseLanguage" aria-label="Response language" title="Translate the answer to this language"><option value="">Document language</option><option value="EN">English</option><option value="HI">Hindi</option><option value="ES">Spanish</option><option value="FR">French</option><option value="DE">German</option><option value="IT">Italian</option><option value="PT-BR">Portuguese (Brazil)</option><option value="JA">Japanese</option><option value="ZH">Chinese</option></select><button id="send" aria-label="Send">↑</button></form><p class="note">AI-generated responses can contain mistakes. Verify important business information.</p></footer>
 </main></div>
 <script>
 const form=document.querySelector("#form"),input=document.querySelector("#input"),send=document.querySelector("#send");
@@ -50,7 +50,7 @@ async function sendMessage(value){
  const question=value.trim();if(!question||send.disabled)return;addMessage("user",question);
  input.value="";input.style.height="auto";send.disabled=true;send.textContent="…";
  const pending=addMessage("assistant","Thinking through your request…");
- try{const response=await fetch("/api/v1/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question})});
+ try{const response=await fetch("/api/v1/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question,response_language:document.querySelector("#responseLanguage").value||null})});
  const data=await response.json();pending.remove();if(!response.ok)throw new Error(data.detail||"Request failed");
  addMessage("assistant",data.answer||"No answer returned.",data.sources||[]);
  }catch(e){pending.remove();addMessage("assistant","Sorry, I couldn't complete that request. "+e.message);}

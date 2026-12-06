@@ -11,6 +11,8 @@ Built by extending the uploaded `langgraph-azure-starter` reference project. It 
 - PDF, DOCX, TXT, Markdown upload
 - FastAPI API and browser chat UI
 - Source filename/page metadata returned for document answers
+- DeepL translation of questions into the configured document language and optional translated responses
+- Current conditions and today's forecast through the free Open-Meteo API
 
 ## Azure configuration
 
@@ -27,6 +29,24 @@ Edit `.env`:
 
 Do not put the model family name here unless it is also the deployment name. Never commit `.env`.
 
+## Translation and weather
+
+Set `DEEPL_API_KEY` in `.env` to enable translation. It is required for
+document questions because those questions are translated before retrieval.
+The default DeepL endpoint
+is the free API; set `DEEPL_API_URL=https://api.deepl.com` when using a paid
+DeepL key. `DOCUMENT_LANGUAGE` controls the language used for document
+retrieval and answer generation (DeepL language code; defaults to `EN`). The
+chat UI's response-language selector and the chat API's optional
+`response_language` field translate the final answer into a DeepL language
+code such as `FR` or `HI`. Document questions are sent to DeepL for
+translation before retrieval, so configure DeepL only if sending those
+questions to the external translation service is acceptable.
+
+Weather requests such as "weather in Paris" use Open-Meteo's free geocoding
+and forecast APIs; no API key or package is required. Include a city or
+location in the question.
+
 ## Install and run (PowerShell)
 
 ```powershell
@@ -40,11 +60,11 @@ Open http://127.0.0.1:8000. Swagger docs: http://127.0.0.1:8000/docs.
 
 - `GET /health`
 - `POST /api/v1/documents/upload` multipart field `file`
-- `POST /api/v1/chat` JSON `{"question":"What is our leave policy?"}`
+- `POST /api/v1/chat` JSON `{"question":"What is our leave policy?","response_language":"FR"}`
 
 See [TOOLS.md](./TOOLS.md) for descriptions, inputs, and outputs for all registered tools.
 
-Upload via Swagger or UI. Document questions use ChromaDB; customer/order questions use the local JSON records. The registered toolset includes customer and order lookups, filtered customer/order lists, sales and product summaries, date-range order search, calculations, and current date/time. Other requests search the vector database, and if no document context is found the app returns a fallback without calling Azure.
+Upload via Swagger or UI. Document questions use ChromaDB; customer/order questions use the local JSON records. The registered toolset includes customer and order lookups, filtered customer/order lists, sales and product summaries, date-range order search, calculations, current date/time, and weather forecasts. Other requests search the vector database, and if no document context is found the app returns a fallback without calling Azure.
 
 ## Azure smoke tests
 
@@ -80,10 +100,11 @@ uv run pytest
 
 ```text
 START -> local classify
-  documents     -> vector retrieval -> grounded Azure answer or fallback -> END
-  business_data -> business tool -> grounded Azure answer or fallback -> END
-  calculation   -> calculator tool -> END
-  date/time     -> datetime tool -> END
+  documents     -> DeepL question translation -> vector retrieval -> grounded Azure answer or fallback -> optional DeepL response translation -> END
+  business_data -> business tool -> grounded Azure answer or fallback -> optional DeepL response translation -> END
+  calculation   -> calculator tool -> optional DeepL response translation -> END
+  date/time     -> datetime tool -> optional DeepL response translation -> END
+  weather       -> Open-Meteo geocoding + forecast -> optional DeepL response translation -> END
 ```
 
 The classifier does not call Azure. Azure receives a request only after the selected retrieval path supplies non-empty context; unmatched document and business queries return a fallback directly.

@@ -18,6 +18,7 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=6000)
+    response_language: str | None = Field(default=None, min_length=2, max_length=10)
 
 class ChatResponse(BaseModel):
     answer: str
@@ -66,12 +67,18 @@ def chat(payload: ChatRequest):
     if not question:
         raise HTTPException(422, "Question must not be blank.")
     try:
-        result = get_graph().invoke({"question": question})
+        result = get_graph().invoke({
+            "question": question,
+            "response_language": payload.response_language,
+        })
         return ChatResponse(
             answer=result.get("answer", "No answer returned."),
             route=result.get("route", "unknown"),
             sources=result.get("sources", []),
         )
+    except RuntimeError as exc:
+        logger.exception("External service failed during chat processing")
+        raise HTTPException(503, str(exc)) from exc
     except Exception as exc:
         logger.exception("Chat processing failed")
         raise HTTPException(

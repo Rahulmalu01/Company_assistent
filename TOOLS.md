@@ -97,8 +97,18 @@ Returns the current date and time in Indian Standard Time (IST).
 - **Input:** None.
 - **Output:** A string in `DD-MM-YYYY HH:MM:SS AM/PM IST` format.
 
+### `get_weather`
+
+Looks up a location with Open-Meteo's free geocoding service and returns
+current conditions and the day's high/low and precipitation probability.
+
+- **Input:** `location` — a city or location name.
+- **Output:** A readable forecast summary with Open-Meteo listed as the source.
+- **Errors:** Network or provider failures raise an error; an unknown location
+  returns a not-found message.
+
 ### `Service governed by other party `
 
-using wether app for tool call working
+Using wether app for tool call working
 
 Docker Scout
