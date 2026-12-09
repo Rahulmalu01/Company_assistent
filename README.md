@@ -12,6 +12,9 @@ Built by extending the uploaded `langgraph-azure-starter` reference project. It 
 - FastAPI API and browser chat UI
 - Source filename/page metadata returned for document answers
 - DeepL translation of questions into the configured document language and optional translated responses
+- Automatic response-language detection from the user's question, with an optional response-language override
+- Authenticated admin chat-history panel at `/admin`, including filters and detected-language display
+- Request, workflow, ingestion, and external-service logs; transient DeepL/Open-Meteo failures are retried
 - Current conditions and today's forecast through the free Open-Meteo API
 
 ## Azure configuration
@@ -36,12 +39,21 @@ document questions because those questions are translated before retrieval.
 The default DeepL endpoint
 is the free API; set `DEEPL_API_URL=https://api.deepl.com` when using a paid
 DeepL key. `DOCUMENT_LANGUAGE` controls the language used for document
-retrieval and answer generation (DeepL language code; defaults to `EN`). The
-chat UI's response-language selector and the chat API's optional
+retrieval (DeepL language code; defaults to `EN`). The chat UI's optional
+response-language selector and the chat API's optional
 `response_language` field translate the final answer into a DeepL language
 code such as `FR` or `HI`. Document questions are sent to DeepL for
 translation before retrieval, so configure DeepL only if sending those
 questions to the external translation service is acceptable.
+When no response language is selected, the application detects common
+languages from the question. Grounded AI answers are prompted in that
+language; tool results and fallback messages are translated through DeepL
+when necessary.
+
+Configure `ADMIN_USERNAME` and `ADMIN_PASSWORD` to access the admin panel at
+`/admin`. Chat history is stored at `CHAT_HISTORY_PATH` (default
+`./data/chat_history.sqlite3`). The browser assigns a random anonymous ID to
+associate chat records with a browser without requiring a user account.
 
 Weather requests such as "weather in Paris" use Open-Meteo's free geocoding
 and forecast APIs; no API key or package is required. Include a city or
@@ -59,6 +71,8 @@ Open http://127.0.0.1:8000. Swagger docs: http://127.0.0.1:8000/docs.
 ## API
 
 - `GET /health`
+- `GET /admin` (admin chat-history UI; HTTP Basic authentication)
+- `GET /api/v1/admin/chats` (authenticated, filterable history API)
 - `POST /api/v1/documents/upload` multipart field `file`
 - `POST /api/v1/chat` JSON `{"question":"What is our leave policy?","response_language":"FR"}`
 

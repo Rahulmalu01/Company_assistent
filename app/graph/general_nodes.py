@@ -1,11 +1,14 @@
+import logging
+
 from langchain_core.prompts import ChatPromptTemplate
 
-from app.config import get_settings
 from app.graph.classify import FALLBACK_RESPONSE
 from app.graph.state import AssistantState
 from app.services.translation import translate_text
 from app.tools import calculate, get_current_datetime, get_weather
 from app.utils.text import extract_text
+
+logger = logging.getLogger(__name__)
 
 BUSINESS_FALLBACK_RESPONSE = (
     "I couldn't find matching customer or order records. "
@@ -14,6 +17,7 @@ BUSINESS_FALLBACK_RESPONSE = (
 
 
 def answer_with_tool(state: AssistantState):
+    logger.info("Starting tool answer for route %s", state.get("route", "unknown"))
     if state.get("route") == "tool_datetime":
         answer = get_current_datetime.invoke({})
     elif state.get("route") == "tool_weather":
@@ -26,13 +30,21 @@ def answer_with_tool(state: AssistantState):
         answer = calculate.invoke({
             "expression": state.get("tool_expression", "")
         })
-    return {"answer": str(answer)}
+    return {"answer": str(answer), "answer_needs_translation": True}
 
 
 def translate_response(state: AssistantState):
-    language = (state.get("response_language") or "").strip()
+    language = (
+        state.get("response_language")
+        or state.get("detected_language")
+        or "EN"
+    ).strip().upper()
     answer = state.get("answer", "")
-    if language and answer:
+    if answer and (
+        state.get("response_language")
+        or (state.get("answer_needs_translation") and language != "EN")
+    ):
+        logger.info("Translating response to %s", language)
         answer = translate_text(answer, language)
     return {"answer": answer}
 
@@ -51,11 +63,9 @@ def generate_answer(state: AssistantState):
         else "Use only the supplied document context."
     )
 
-    document_language = get_settings().document_language
     if not context.strip():
-        if not is_business and document_language != "EN":
-            fallback = translate_text(fallback, document_language)
-        return {"answer": fallback}
+        logger.info("No grounded context found; returning fallback")
+        return {"answer": fallback, "answer_needs_translation": True}
 
     from app.services.azure import get_chat_model
 
@@ -68,9 +78,9 @@ You are a strictly grounded company assistant.
 {grounding}
 Do not use pretrained knowledge, assumptions, guesses, or external
 information. Do not invent facts. If the supplied context does not
-support an answer, return the fallback response exactly. For document
-answers, answer in {document_language} and mention filenames and page numbers
-when supplied.
+support an answer, return the fallback response exactly. Answer in the same
+language as the original user question. For document answers, mention
+filenames and page numbers when supplied.
 Fallback response: {fallback}
             """
         ),
@@ -78,7 +88,7 @@ Fallback response: {fallback}
             "human",
             """
 USER QUESTION:
-{question}
+{original_question}
 SUPPLIED CONTEXT:
 {context}
 AVAILABLE REFERENCES:
@@ -88,14 +98,20 @@ Answer using only the supplied context above.
         )
     ])
     result = (prompt | model).invoke({
-        "question": state["question"],
+        "original_question": state.get(
+            "original_question",
+            state["question"],
+        ),
         "context": context,
         "sources": state.get("sources", []),
         "fallback": fallback,
         "grounding": grounding,
-        "document_language": document_language,
     })
     answer = extract_text(result.content)
     if not answer:
         answer = fallback
-    return {"answer": answer}
+    logger.info("Grounded answer generated for route %s", state.get("route"))
+    return {
+        "answer": answer,
+        "answer_needs_translation": answer == fallback,
+    }

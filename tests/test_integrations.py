@@ -1,5 +1,6 @@
 import json
 from io import BytesIO
+from urllib.error import HTTPError
 from urllib.parse import parse_qs
 
 import pytest
@@ -10,6 +11,8 @@ from app.graph.document_nodes import document_lookup
 from app.graph.general_nodes import translate_response
 from app.graph.workflow import build_graph
 from app.services import translation, weather
+from app.services.http_client import urlopen_with_retry
+from app.services.language import detect_language
 from app.services.translation import translate_text
 from app.web import app
 
@@ -36,6 +39,61 @@ def test_document_question_is_translated_before_retrieval(monkeypatch):
     )
     assert calls["retrieval"] == "What is the leave policy?"
     assert result["question"] == calls["retrieval"]
+    assert result["original_question"] == "Quelle est la politique de congé?"
+    assert result["detected_language"] == "FR"
+
+
+@pytest.mark.parametrize(
+    ("question", "expected_language"),
+    [
+        ("¿Dónde está mi pedido?", "ES"),
+        ("Où est mon colis?", "FR"),
+        ("नमस्ते, मेरा ऑर्डर कहाँ है?", "HI"),
+        ("Where is my order?", "EN"),
+    ],
+)
+def test_language_is_detected_from_question(question, expected_language):
+    assert detect_language(question) == expected_language
+
+
+def test_tool_response_is_translated_to_detected_language(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        "app.graph.general_nodes.translate_text",
+        lambda text, language: calls.append((text, language)) or "उत्तर",
+    )
+
+    result = translate_response({
+        "answer": "It is 21°C.",
+        "answer_needs_translation": True,
+        "detected_language": "HI",
+    })
+
+    assert calls == [("It is 21°C.", "HI")]
+    assert result["answer"] == "उत्तर"
+
+
+def test_transient_http_failure_is_retried(monkeypatch):
+    attempts = []
+    monkeypatch.setattr("app.services.http_client.time.sleep", lambda _: None)
+
+    def open_url(request, timeout):
+        attempts.append((request, timeout))
+        if len(attempts) == 1:
+            raise HTTPError(request, 503, "temporarily unavailable", {}, None)
+        return BytesIO(b"ok")
+
+    response = urlopen_with_retry(
+        open_url,
+        "https://service.test",
+        timeout=4,
+        service="test service",
+        logger=translation.logger,
+    )
+
+    assert response.read() == b"ok"
+    assert len(attempts) == 2
+    assert attempts[0][1] == 4
 
 
 def test_deepl_translation_posts_text_and_target(monkeypatch):
@@ -104,6 +162,33 @@ def test_chat_api_forwards_requested_response_language(monkeypatch):
     assert response.status_code == 200
     assert received["response_language"] == "FR"
     assert response.json()["answer"] == "Bonjour"
+
+
+def test_chat_api_detects_question_language(monkeypatch, tmp_path):
+    received = {}
+    monkeypatch.setenv("CHAT_HISTORY_PATH", str(tmp_path / "chats.sqlite3"))
+
+    class FakeGraph:
+        def invoke(self, state):
+            received.update(state)
+            return {"answer": "उत्तर", "route": "tool_calculate", "sources": []}
+
+    monkeypatch.setattr("app.web.get_graph", lambda: FakeGraph())
+    response = TestClient(app).post(
+        "/api/v1/chat",
+        json={"question": "मेरा ऑर्डर कहाँ है?"},
+    )
+
+    assert response.status_code == 200
+    assert received["detected_language"] == "HI"
+    assert received["original_question"] == "मेरा ऑर्डर कहाँ है?"
+
+
+def test_admin_panel_is_served():
+    response = TestClient(app).get("/admin")
+
+    assert response.status_code == 200
+    assert "Chat history" in response.text
 
 
 def test_weather_request_routes_and_returns_open_meteo_result(monkeypatch):

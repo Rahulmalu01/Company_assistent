@@ -22,6 +22,9 @@ class Settings:
     deepl_api_key: str = ""
     deepl_api_url: str = "https://api-free.deepl.com"
     document_language: str = "EN"
+    chat_history_path: str = "./data/chat_history.sqlite3"
+    admin_username: str = ""
+    admin_password: str = ""
 
 def get_settings() -> Settings:
     """Load application configuration.
@@ -88,6 +91,12 @@ def get_settings() -> Settings:
         document_language=(
             os.getenv("DOCUMENT_LANGUAGE", "EN").strip().upper() or "EN"
         ),
+        chat_history_path=(
+            os.getenv("CHAT_HISTORY_PATH", "./data/chat_history.sqlite3").strip()
+            or "./data/chat_history.sqlite3"
+        ),
+        admin_username=os.getenv("ADMIN_USERNAME", "").strip(),
+        admin_password=os.getenv("ADMIN_PASSWORD", ""),
     )
 
 

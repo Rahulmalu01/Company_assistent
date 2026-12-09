@@ -1,7 +1,12 @@
 import json
+import logging
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import urlopen
+
+from app.services.http_client import urlopen_with_retry
+
+logger = logging.getLogger(__name__)
 
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -33,19 +38,29 @@ WEATHER_CODES = {
 def _get_json(url: str, params: dict[str, str]) -> dict:
     request_url = f"{url}?{urlencode(params)}"
     try:
-        with urlopen(request_url, timeout=15) as response:
+        logger.info("Starting Open-Meteo request to %s", url)
+        with urlopen_with_retry(
+            urlopen,
+            request_url,
+            timeout=15,
+            service="Open-Meteo",
+            logger=logger,
+        ) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         raise RuntimeError(
             f"Open-Meteo request failed with HTTP {exc.code}."
         ) from exc
     except URLError as exc:
-        raise RuntimeError("Could not connect to the Open-Meteo weather service.") from exc
+        raise RuntimeError(
+            "Could not connect to the Open-Meteo weather service."
+        ) from exc
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise RuntimeError("Open-Meteo returned an invalid response.") from exc
 
     if not isinstance(payload, dict):
         raise TypeError("Open-Meteo returned an invalid response.")
+    logger.info("Open-Meteo request completed to %s", url)
     return payload
 
 

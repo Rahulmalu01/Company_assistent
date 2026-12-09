@@ -1,21 +1,21 @@
 
 import hashlib
+import logging
 import os
 import re
 import uuid
-
 from io import BytesIO
 from pathlib import Path
 
 from docx import Document as WordDocument
-from pypdf import PdfReader
-
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from pypdf import PdfReader
 
-from app.config import get_settings, ensure_data_directory
+from app.config import ensure_data_directory, get_settings
 from app.services.vector_store import get_vector_store
 
+logger = logging.getLogger(__name__)
 
 ALLOWED = {".pdf", ".docx", ".txt", ".md"}
 
@@ -184,6 +184,7 @@ def ingest_file(
 
     settings = get_settings()
     ensure_data_directory(settings)
+    logger.info("Document ingestion started")
 
     # 1. Sanitize and validate filename.
     filename = sanitize_filename(filename)
@@ -195,6 +196,7 @@ def ingest_file(
 
     # 2. Extract document content.
     documents = extract_file(filename, raw)
+    logger.info("Extracted %d document section(s)", len(documents))
 
     # 3. Generate document identifiers.
     document_id = generate_document_id(filename)
@@ -222,12 +224,14 @@ def ingest_file(
         raise ValueError(
             "No text chunks were generated from the document."
         )
+    logger.info("Split document into %d chunk(s)", len(chunks))
 
     # 5. Save original document.
     document_path = save_original_document(
         filename,
         raw
     )
+    logger.info("Saved source document to %s", document_path)
 
     # 6. Prepare chunk metadata and stable chunk IDs.
     chunk_ids = []
@@ -253,6 +257,7 @@ def ingest_file(
 
     # 7. Store chunks in persistent ChromaDB.
     vector_store = get_vector_store()
+    logger.info("Updating vector index for document %s", document_id)
 
     # Read existing chunks for this document.
     existing = vector_store.get(
@@ -282,6 +287,11 @@ def ingest_file(
         vector_store.delete(
             ids=obsolete_ids
         )
+    logger.info(
+        "Document ingestion completed; indexed=%d removed=%d",
+        len(chunks),
+        len(obsolete_ids),
+    )
 
     return {
         "success": True,
@@ -309,12 +319,14 @@ def retrieve_context(
     settings = get_settings()
     vector_store = get_vector_store()
 
+    logger.info("Searching vector index with top_k=%d", settings.retrieval_k)
     docs = vector_store.similarity_search(
         question,
         k=settings.retrieval_k
     )
 
     if not docs:
+        logger.info("Vector search returned no matches")
         return "", []
 
     context = []
@@ -348,4 +360,5 @@ def retrieve_context(
         if source not in sources:
             sources.append(source)
 
+    logger.info("Vector search returned %d source(s)", len(sources))
     return "\n\n---\n\n".join(context), sources

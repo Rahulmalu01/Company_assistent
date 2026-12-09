@@ -1,10 +1,13 @@
 import json
+import logging
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from app.config import get_settings
+from app.services.http_client import urlopen_with_retry
 
+logger = logging.getLogger(__name__)
 
 def translate_text(text: str, target_language: str) -> str:
     """Translate text through the DeepL API."""
@@ -34,7 +37,14 @@ def translate_text(text: str, target_language: str) -> str:
         method="POST",
     )
     try:
-        with urlopen(request, timeout=20) as response:
+        logger.info("Starting DeepL translation to %s", target)
+        with urlopen_with_retry(
+            urlopen,
+            request,
+            timeout=20,
+            service="DeepL",
+            logger=logger,
+        ) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         raise RuntimeError(
@@ -56,4 +66,5 @@ def translate_text(text: str, target_language: str) -> str:
     translated_text = first_translation.get("text")
     if not isinstance(translated_text, str):
         raise TypeError("DeepL returned an invalid translation.")
+    logger.info("DeepL translation completed to %s", target)
     return translated_text

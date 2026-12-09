@@ -46,11 +46,15 @@ function addMessage(role,text,sources=[]){
  if(sources.length){const src=document.createElement("div");src.className="sources";src.textContent="Sources: "+sources.map(s=>s.filename+(s.page?" · page "+s.page:"")).join(", ");body.append(src);}
  row.append(avatar,body);messages.append(row);messages.scrollTop=messages.scrollHeight;return row;
 }
+function getAnonymousId(){
+ try{let id=localStorage.getItem("company-ai-anonymous-id");if(!id){id=crypto.randomUUID?crypto.randomUUID():"browser-"+Math.random().toString(36).slice(2);localStorage.setItem("company-ai-anonymous-id",id);}return id;}
+ catch{return "browser-"+Math.random().toString(36).slice(2);}
+}
 async function sendMessage(value){
  const question=value.trim();if(!question||send.disabled)return;addMessage("user",question);
  input.value="";input.style.height="auto";send.disabled=true;send.textContent="…";
  const pending=addMessage("assistant","Thinking through your request…");
- try{const response=await fetch("/api/v1/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question,response_language:document.querySelector("#responseLanguage").value||null})});
+ try{const response=await fetch("/api/v1/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question,response_language:document.querySelector("#responseLanguage").value||null,anonymous_id:getAnonymousId()})});
  const data=await response.json();pending.remove();if(!response.ok)throw new Error(data.detail||"Request failed");
  addMessage("assistant",data.answer||"No answer returned.",data.sources||[]);
  }catch(e){pending.remove();addMessage("assistant","Sorry, I couldn't complete that request. "+e.message);}

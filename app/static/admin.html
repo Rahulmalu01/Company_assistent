@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin chat history · Company AI</title><link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<main class="admin-page">
+  <header class="topbar admin-topbar">
+    <div><small>ADMINISTRATION</small><h1>Chat history</h1></div>
+    <div class="admin-nav">
+      <label for="displayLanguage">Display language</label>
+      <select id="displayLanguage" aria-label="Chat display language">
+        <option value="EN">English</option><option value="HI">Hindi</option>
+        <option value="ES">Spanish</option><option value="FR">French</option>
+        <option value="DE">German</option><option value="IT">Italian</option>
+        <option value="PT-BR">Portuguese (Brazil)</option>
+        <option value="JA">Japanese</option><option value="ZH">Chinese</option>
+      </select>
+      <a class="admin-home" href="/">Chat workspace</a>
+    </div>
+  </header>
+  <section class="admin-content">
+    <form id="loginForm" class="admin-login">
+      <h2>Admin sign in</h2>
+      <p>Sign in with the admin credentials configured for this service.</p>
+      <label>Username<input id="username" autocomplete="username" required></label>
+      <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Sign in</button>
+      <p id="loginError" class="admin-error" role="alert"></p>
+    </form>
+    <div id="historyPanel" hidden>
+      <div class="history-heading"><h2>All conversations</h2><button id="refreshHistory" type="button">Refresh</button></div>
+      <form id="filterForm" class="history-filters">
+        <label>Question or answer<input id="searchText" type="search" placeholder="Search message content"></label>
+        <label>Login or anonymous ID<input id="searchUser" type="search" placeholder="Exact user ID"></label>
+        <label>Route<select id="searchRoute">
+          <option value="">All routes</option>
+          <option value="business_data">Business data</option>
+          <option value="documents">Documents</option>
+          <option value="tool_calculate">Calculation</option>
+          <option value="tool_datetime">Date and time</option>
+          <option value="tool_weather">Weather</option>
+        </select></label>
+        <label>From date (UTC)<input id="dateFrom" type="date"></label>
+        <label>To date (UTC)<input id="dateTo" type="date"></label>
+        <div class="filter-actions"><button type="submit">Apply filters</button><button id="clearFilters" type="button">Clear</button></div>
+      </form>
+      <p id="historyStatus" class="history-status" role="status"></p>
+      <div id="historyList" class="history-list"></div>
+    </div>
+  </section>
+</main>
+<script>
+const loginForm=document.querySelector("#loginForm");
+const loginError=document.querySelector("#loginError");
+const historyPanel=document.querySelector("#historyPanel");
+const historyList=document.querySelector("#historyList");
+const historyStatus=document.querySelector("#historyStatus");
+const displayLanguage=document.querySelector("#displayLanguage");
+const filterForm=document.querySelector("#filterForm");
+let authorization="";
+
+async function loadHistory(){
+  historyStatus.textContent="Loading chat history…";
+  historyList.replaceChildren();
+  try{
+    const params=new URLSearchParams({language:displayLanguage.value});
+    const filters={
+      q:document.querySelector("#searchText").value.trim(),
+      user_id:document.querySelector("#searchUser").value.trim(),
+      route:document.querySelector("#searchRoute").value,
+      date_from:document.querySelector("#dateFrom").value,
+      date_to:document.querySelector("#dateTo").value
+    };
+    Object.entries(filters).forEach(([key,value])=>{if(value)params.set(key,value);});
+    const response=await fetch("/api/v1/admin/chats?"+params.toString(),{
+      headers:{Authorization:authorization}
+    });
+    const data=await response.json();
+    if(!response.ok){
+      const error=new Error(data.detail||"Could not load chat history.");
+      error.status=response.status;
+      throw error;
+    }
+    loginForm.hidden=true;
+    historyPanel.hidden=false;
+    historyStatus.textContent=data.chats.length?`${data.chats.length} conversation${data.chats.length===1?"":"s"}`:"No conversations match these filters.";
+    data.chats.forEach(chat=>{
+      const card=document.createElement("article");
+      card.className="history-card";
+      const meta=document.createElement("div");
+      meta.className="history-meta";
+      const date=document.createElement("time");
+      date.textContent=new Date(chat.created_at).toLocaleString();
+      const route=document.createElement("span");
+      route.textContent=chat.route;
+      const language=document.createElement("span");
+      language.textContent="Language: "+(chat.detected_language||"EN");
+      meta.append(date,route,language);
+      const identity=document.createElement("p");
+      identity.className="history-identity";
+      identity.textContent=(chat.user_id?"Login ID: "+chat.user_id:"Anonymous ID: "+(chat.anonymous_id||"Unknown"))+(chat.user_id&&chat.anonymous_id?" · Browser: "+chat.anonymous_id:"");
+      const question=document.createElement("p");
+      question.className="history-question";
+      question.textContent=chat.question;
+      const answer=document.createElement("p");
+      answer.className="history-answer";
+      answer.textContent=chat.answer;
+      card.append(meta,identity,question,answer);
+      if(chat.sources.length){
+        const sources=document.createElement("p");
+        sources.className="history-sources";
+        sources.textContent="Sources: "+chat.sources.map(source=>source.filename+(source.page?" · page "+source.page:"")).join(", ");
+        card.append(sources);
+      }
+      historyList.append(card);
+    });
+  }catch(error){
+    if(error.status===401){
+      authorization="";
+      loginError.textContent=error.message;
+      return;
+    }
+    if(authorization){
+      loginForm.hidden=true;
+      historyPanel.hidden=false;
+      historyStatus.textContent=error.message;
+    }else loginError.textContent=error.message;
+  }
+}
+
+loginForm.addEventListener("submit",event=>{
+  event.preventDefault();
+  const credentials=document.querySelector("#username").value+":"+document.querySelector("#password").value;
+  const bytes=new TextEncoder().encode(credentials);
+  authorization="Basic "+btoa(String.fromCharCode(...bytes));
+  loginError.textContent="";
+  loadHistory();
+});
+displayLanguage.addEventListener("change",()=>{if(authorization)loadHistory();});
+document.querySelector("#refreshHistory").addEventListener("click",loadHistory);
+filterForm.addEventListener("submit",event=>{event.preventDefault();loadHistory();});
+document.querySelector("#clearFilters").addEventListener("click",()=>{
+  filterForm.reset();
+  loadHistory();
+});
+</script>
+</body>
+</html>
