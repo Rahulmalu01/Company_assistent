@@ -26,6 +26,7 @@ def document_lookup(state: AssistantState):
         "original_question": original_question,
         "detected_language": detected_language,
         "question": question,
+        "search_question": question,
         "context": context,
         "sources": sources,
         "answer": "",

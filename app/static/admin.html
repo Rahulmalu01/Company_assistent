@@ -2,38 +2,65 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Admin chat history · Company AI</title><link rel="stylesheet" href="/static/styles.css">
+<title>Admin console · Company AI</title>
+<link rel="stylesheet" href="static/styles.css">
 </head>
-<body>
-<main class="admin-page">
-  <header class="topbar admin-topbar">
-    <div><small>ADMINISTRATION</small><h1>Chat history</h1></div>
-    <div class="admin-nav">
-      <label for="displayLanguage">Display language</label>
-      <select id="displayLanguage" aria-label="Chat display language">
-        <option value="EN">English</option><option value="HI">Hindi</option>
-        <option value="ES">Spanish</option><option value="FR">French</option>
-        <option value="DE">German</option><option value="IT">Italian</option>
-        <option value="PT-BR">Portuguese (Brazil)</option>
-        <option value="JA">Japanese</option><option value="ZH">Chinese</option>
-      </select>
-      <a class="admin-home" href="/">Chat workspace</a>
-    </div>
+<body class="admin-body">
+<div class="admin-page">
+  <header class="admin-topbar">
+    <a class="admin-brand" href="/" aria-label="Company AI home">
+      <span class="admin-logo" aria-hidden="true">AI</span>
+      <span><b>Company AI</b><small>ADMIN CONSOLE</small></span>
+    </a>
+    <a class="admin-home" href="/">Back to workspace <span aria-hidden="true">↗</span></a>
   </header>
-  <section class="admin-content">
-    <form id="loginForm" class="admin-login">
-      <h2>Admin sign in</h2>
-      <p>Sign in with the admin credentials configured for this service.</p>
-      <label>Username<input id="username" autocomplete="username" required></label>
-      <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
-      <button type="submit">Sign in</button>
-      <p id="loginError" class="admin-error" role="alert"></p>
-    </form>
-    <div id="historyPanel" hidden>
-      <div class="history-heading"><h2>All conversations</h2><button id="refreshHistory" type="button">Refresh</button></div>
+
+  <main class="admin-main">
+    <section id="loginView" class="admin-login-view">
+      <div class="login-intro">
+        <span class="admin-eyebrow"><span class="admin-status-dot"></span> PRIVATE ADMIN AREA</span>
+        <h1>Conversations,<br><em>in context.</em></h1>
+        <p>Review how your team is using the Company AI knowledge assistant. Search conversations, inspect sources, and follow the route behind each answer.</p>
+        <div class="login-note"><span class="login-note-icon" aria-hidden="true">⌁</span><span><b>Your workspace stays private</b><small>Access is limited to configured admin credentials.</small></span></div>
+      </div>
+      <form id="loginForm" class="admin-login">
+        <span class="login-card-icon" aria-hidden="true">↗</span>
+        <p class="admin-eyebrow">WELCOME BACK</p>
+        <h2>Sign in to your console</h2>
+        <p class="login-subtitle">Use the admin credentials configured for this service.</p>
+        <label for="username">Username<input id="username" name="username" autocomplete="username" placeholder="Your admin username" required></label>
+        <label for="password">Password<input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required></label>
+        <button type="submit">Continue to admin <span aria-hidden="true">→</span></button>
+        <p id="loginError" class="admin-error" role="alert"></p>
+        <div class="login-secure"><span aria-hidden="true">▣</span> Secure, authenticated access</div>
+      </form>
+    </section>
+
+    <section id="historyPanel" class="admin-dashboard" hidden>
+      <div class="dashboard-heading">
+        <div>
+          <p class="admin-eyebrow">ADMINISTRATION / ACTIVITY</p>
+          <h1>Chat history</h1>
+          <p>Search and review conversations from your knowledge workspace.</p>
+        </div>
+        <div class="dashboard-actions">
+          <label class="language-control" for="displayLanguage"><span>DISPLAY LANGUAGE</span>
+            <select id="displayLanguage" aria-label="Chat display language">
+              <option value="EN">English</option><option value="HI">Hindi</option>
+              <option value="ES">Spanish</option><option value="FR">French</option>
+              <option value="DE">German</option><option value="IT">Italian</option>
+              <option value="PT-BR">Portuguese (Brazil)</option>
+              <option value="JA">Japanese</option><option value="ZH">Chinese</option>
+            </select>
+          </label>
+          <button id="refreshHistory" class="refresh-button" type="button" aria-label="Refresh chat history"><span aria-hidden="true">↻</span> Refresh</button>
+        </div>
+      </div>
+
       <form id="filterForm" class="history-filters">
-        <label>Question or answer<input id="searchText" type="search" placeholder="Search message content"></label>
-        <label>Login or anonymous ID<input id="searchUser" type="search" placeholder="Exact user ID"></label>
+        <div class="filter-title"><span class="filter-icon" aria-hidden="true">⌕</span><span><b>Find a conversation</b><small>Use one or more filters to narrow results.</small></span></div>
+        <label class="filter-search">Question or answer<input id="searchText" type="search" placeholder="Search message content"></label>
+        <label>Login or anonymous ID<input id="searchUser" type="search" placeholder="Enter an exact user ID"></label>
         <label>Route<select id="searchRoute">
           <option value="">All routes</option>
           <option value="business_data">Business data</option>
@@ -42,16 +69,18 @@
           <option value="tool_datetime">Date and time</option>
           <option value="tool_weather">Weather</option>
         </select></label>
-        <label>From date (UTC)<input id="dateFrom" type="date"></label>
-        <label>To date (UTC)<input id="dateTo" type="date"></label>
-        <div class="filter-actions"><button type="submit">Apply filters</button><button id="clearFilters" type="button">Clear</button></div>
+        <label>From date <span class="filter-hint">UTC</span><input id="dateFrom" type="date"></label>
+        <label>To date <span class="filter-hint">UTC</span><input id="dateTo" type="date"></label>
+        <div class="filter-actions"><button type="submit">Apply filters <span aria-hidden="true">→</span></button><button id="clearFilters" type="button">Clear all</button></div>
       </form>
-      <p id="historyStatus" class="history-status" role="status"></p>
+
+      <div class="results-heading"><h2>Conversations</h2><p id="historyStatus" class="history-status" role="status" aria-live="polite"></p></div>
       <div id="historyList" class="history-list"></div>
-    </div>
-  </section>
-</main>
+    </section>
+  </main>
+</div>
 <script>
+const loginView=document.querySelector("#loginView");
 const loginForm=document.querySelector("#loginForm");
 const loginError=document.querySelector("#loginError");
 const historyPanel=document.querySelector("#historyPanel");
@@ -83,9 +112,9 @@ async function loadHistory(){
       error.status=response.status;
       throw error;
     }
-    loginForm.hidden=true;
+    loginView.hidden=true;
     historyPanel.hidden=false;
-    historyStatus.textContent=data.chats.length?`${data.chats.length} conversation${data.chats.length===1?"":"s"}`:"No conversations match these filters.";
+    historyStatus.textContent=data.chats.length?`${data.chats.length} conversation${data.chats.length===1?"":"s"} found`:"No conversations match these filters.";
     data.chats.forEach(chat=>{
       const card=document.createElement("article");
       card.className="history-card";
@@ -94,13 +123,14 @@ async function loadHistory(){
       const date=document.createElement("time");
       date.textContent=new Date(chat.created_at).toLocaleString();
       const route=document.createElement("span");
+      route.className="history-route";
       route.textContent=chat.route;
       const language=document.createElement("span");
-      language.textContent="Language: "+(chat.detected_language||"EN");
+      language.textContent="Language · "+(chat.detected_language||"EN");
       meta.append(date,route,language);
       const identity=document.createElement("p");
       identity.className="history-identity";
-      identity.textContent=(chat.user_id?"Login ID: "+chat.user_id:"Anonymous ID: "+(chat.anonymous_id||"Unknown"))+(chat.user_id&&chat.anonymous_id?" · Browser: "+chat.anonymous_id:"");
+      identity.textContent=(chat.user_id?"Login ID · "+chat.user_id:"Anonymous ID · "+(chat.anonymous_id||"Unknown"))+(chat.user_id&&chat.anonymous_id?" · Browser · "+chat.anonymous_id:"");
       const question=document.createElement("p");
       question.className="history-question";
       question.textContent=chat.question;
@@ -111,7 +141,7 @@ async function loadHistory(){
       if(chat.sources.length){
         const sources=document.createElement("p");
         sources.className="history-sources";
-        sources.textContent="Sources: "+chat.sources.map(source=>source.filename+(source.page?" · page "+source.page:"")).join(", ");
+        sources.textContent="Sources · "+chat.sources.map(source=>source.filename+(source.page?" · page "+source.page:"")).join(", ");
         card.append(sources);
       }
       historyList.append(card);
@@ -119,11 +149,13 @@ async function loadHistory(){
   }catch(error){
     if(error.status===401){
       authorization="";
+      loginView.hidden=false;
+      historyPanel.hidden=true;
       loginError.textContent=error.message;
       return;
     }
     if(authorization){
-      loginForm.hidden=true;
+      loginView.hidden=true;
       historyPanel.hidden=false;
       historyStatus.textContent=error.message;
     }else loginError.textContent=error.message;

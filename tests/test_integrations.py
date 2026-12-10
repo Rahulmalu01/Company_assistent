@@ -5,10 +5,17 @@ from urllib.parse import parse_qs
 
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
+from langchain_core.runnables import RunnableLambda
 
+from app.graph.business_nodes import business_lookup
 from app.graph.classify import classify_question
 from app.graph.document_nodes import document_lookup
-from app.graph.general_nodes import translate_response
+from app.graph.general_nodes import (
+    generate_answer,
+    prepare_question_for_routing,
+    translate_response,
+)
 from app.graph.workflow import build_graph
 from app.services import translation, weather
 from app.services.http_client import urlopen_with_retry
@@ -41,19 +48,152 @@ def test_document_question_is_translated_before_retrieval(monkeypatch):
     assert result["question"] == calls["retrieval"]
     assert result["original_question"] == "Quelle est la politique de congé?"
     assert result["detected_language"] == "FR"
+    assert result["search_question"] == "What is the leave policy?"
+
+
+def test_azure_receives_search_and_original_queries_and_answers_original_language(
+    monkeypatch,
+):
+    received_messages = []
+
+    def capture_messages(messages):
+        received_messages.extend(messages.to_messages())
+        return AIMessage(content="La réponse est dans le document.")
+
+    monkeypatch.setattr(
+        "app.services.azure.get_chat_model",
+        lambda: RunnableLambda(capture_messages),
+    )
+    result = generate_answer({
+        "question": "What is the leave policy?",
+        "search_question": "What is the leave policy?",
+        "original_question": "Quelle est la politique de congé?",
+        "detected_language": "FR",
+        "route": "documents",
+        "context": "Employees receive 20 days of leave.",
+        "sources": [{"filename": "policy.pdf", "page": 1}],
+    })
+
+    prompt_text = "\n".join(message.content for message in received_messages)
+    normalized_prompt = " ".join(prompt_text.split())
+    assert "What is the leave policy?" in prompt_text
+    assert "Quelle est la politique de congé?" in prompt_text
+    assert "Answer in the language of the original user question" in normalized_prompt
+    assert result["answer"] == "La réponse est dans le document."
 
 
 @pytest.mark.parametrize(
     ("question", "expected_language"),
     [
         ("¿Dónde está mi pedido?", "ES"),
+        ("¿Qué tiempo hace en Madrid hoy?", "ES"),
         ("Où est mon colis?", "FR"),
+        ("Quelle heure est-il ?", "FR"),
         ("नमस्ते, मेरा ऑर्डर कहाँ है?", "HI"),
+        ("Qual é o status do pedido ORD-1002?", "PT-BR"),
+        ("Wie ist das Wetter in Berlin heute?", "DE"),
         ("Where is my order?", "EN"),
     ],
 )
 def test_language_is_detected_from_question(question, expected_language):
     assert detect_language(question) == expected_language
+
+
+@pytest.mark.parametrize(
+    ("question", "language", "normalized", "expected_route"),
+    [
+        (
+            "¿Qué tiempo hace en Madrid hoy?",
+            "ES",
+            "What is the weather in Madrid today?",
+            "tool_weather",
+        ),
+        (
+            "Quelle heure est-il ?",
+            "FR",
+            "What time is it now?",
+            "tool_datetime",
+        ),
+        (
+            "आज दिल्ली का मौसम कैसा है?",
+            "HI",
+            "What is the weather in Delhi today?",
+            "tool_weather",
+        ),
+        (
+            "¿Cuánto es 12 * 3?",
+            "ES",
+            "What is 12 * 3?",
+            "tool_calculate",
+        ),
+        (
+            "Qual é o status do pedido ORD-1002?",
+            "PT-BR",
+            "What is the status of order ORD-1002?",
+            "business_data",
+        ),
+    ],
+)
+def test_non_english_questions_are_normalized_before_routing(
+    monkeypatch,
+    question,
+    language,
+    normalized,
+    expected_route,
+):
+    calls = []
+
+    def translate(text, target_language):
+        calls.append((text, target_language))
+        return normalized
+
+    monkeypatch.setattr("app.graph.general_nodes.translate_text", translate)
+
+    result = prepare_question_for_routing({
+        "question": question,
+        "detected_language": language,
+    })
+
+    assert calls == [(question, "EN-US")]
+    assert result["routing_question"] == normalized
+    assert classify_question(result["routing_question"])["route"] == expected_route
+
+
+def test_non_english_weather_tool_answers_in_the_question_language(monkeypatch):
+    calls = []
+
+    def translate(text, target_language):
+        calls.append((text, target_language))
+        if target_language == "EN-US":
+            return "What is the weather in Madrid today?"
+        return "El pronóstico para Madrid está despejado."
+
+    monkeypatch.setattr("app.graph.general_nodes.translate_text", translate)
+    monkeypatch.setattr(
+        "app.tools.get_weather_impl",
+        lambda location: f"Forecast for {location}: clear sky.",
+    )
+
+    result = build_graph().invoke({
+        "question": "¿Qué tiempo hace en Madrid hoy?",
+    })
+
+    assert result["route"] == "tool_weather"
+    assert result["answer"] == "El pronóstico para Madrid está despejado."
+    assert calls == [
+        ("¿Qué tiempo hace en Madrid hoy?", "EN-US"),
+        ("Forecast for Madrid: clear sky.", "ES"),
+    ]
+
+
+def test_business_lookup_uses_the_translated_routing_question():
+    result = business_lookup({
+        "question": "¿Cuál es el estado de mi pedido?",
+        "routing_question": "What is the status of order ORD-1002?",
+    })
+
+    records = json.loads(result["business_context"])
+    assert records["orders"][0]["order_id"] == "ORD-1002"
 
 
 def test_tool_response_is_translated_to_detected_language(monkeypatch):

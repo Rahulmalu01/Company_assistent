@@ -39,21 +39,32 @@ document questions because those questions are translated before retrieval.
 The default DeepL endpoint
 is the free API; set `DEEPL_API_URL=https://api.deepl.com` when using a paid
 DeepL key. `DOCUMENT_LANGUAGE` controls the language used for document
-retrieval (DeepL language code; defaults to `EN`). The chat UI's optional
+retrieval (DeepL language code; defaults to `EN`). A translated copy of the
+question is used for retrieval; Azure receives that search query along with
+the untouched original question and is instructed to answer in the original
+question's language. The chat UI's optional
 response-language selector and the chat API's optional
 `response_language` field translate the final answer into a DeepL language
-code such as `FR` or `HI`. Document questions are sent to DeepL for
+code such as `FR` or `HI`. With the UI set to `Auto-detect` (the default),
+answers follow the detected language of the question. Non-English questions
+are translated to English before local routing so business-data, calculator,
+date/time, and weather tools can understand them; tool results are translated
+back to the detected language. Document questions are also sent to DeepL for
 translation before retrieval, so configure DeepL only if sending those
-questions to the external translation service is acceptable.
+questions to the external translation service is acceptable. The UI offers
+Arabic, German, English, Spanish, French, Hindi, Italian, Japanese, Korean,
+Dutch, Portuguese, Russian, Thai, and Chinese response options.
 When no response language is selected, the application detects common
 languages from the question. Grounded AI answers are prompted in that
 language; tool results and fallback messages are translated through DeepL
 when necessary.
 
-Configure `ADMIN_USERNAME` and `ADMIN_PASSWORD` to access the admin panel at
-`/admin`. Chat history is stored at `CHAT_HISTORY_PATH` (default
-`./data/chat_history.sqlite3`). The browser assigns a random anonymous ID to
-associate chat records with a browser without requiring a user account.
+Set both `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env` to enable access to
+the admin panel at `/admin`; leave them blank to keep admin access disabled.
+Use a strong, unique password. Chat history is stored at `CHAT_HISTORY_PATH`
+(default `./data/chat_history.sqlite3`). The browser assigns a random
+anonymous ID to associate chat records with a browser without requiring a
+user account.
 
 Weather requests such as "weather in Paris" use Open-Meteo's free geocoding
 and forecast APIs; no API key or package is required. Include a city or
@@ -113,7 +124,7 @@ uv run pytest
 ## Workflow
 
 ```text
-START -> local classify
+START -> detect language -> translate non-English question for local classify
   documents     -> DeepL question translation -> vector retrieval -> grounded Azure answer or fallback -> optional DeepL response translation -> END
   business_data -> business tool -> grounded Azure answer or fallback -> optional DeepL response translation -> END
   calculation   -> calculator tool -> optional DeepL response translation -> END

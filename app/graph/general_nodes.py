@@ -4,6 +4,7 @@ from langchain_core.prompts import ChatPromptTemplate
 
 from app.graph.classify import FALLBACK_RESPONSE
 from app.graph.state import AssistantState
+from app.services.language import detect_language
 from app.services.translation import translate_text
 from app.tools import calculate, get_current_datetime, get_weather
 from app.utils.text import extract_text
@@ -14,6 +15,20 @@ BUSINESS_FALLBACK_RESPONSE = (
     "I couldn't find matching customer or order records. "
     "Please check the identifier or try a more specific query."
 )
+
+
+def prepare_question_for_routing(state: AssistantState):
+    question = state.get("original_question", state["question"])
+    language = state.get("detected_language") or detect_language(question)
+    routing_question = question
+    if language != "EN":
+        routing_question = translate_text(question, "EN-US")
+    return {
+        "original_question": question,
+        "detected_language": language,
+        "routing_question": routing_question,
+        "search_question": routing_question,
+    }
 
 
 def answer_with_tool(state: AssistantState):
@@ -78,16 +93,19 @@ You are a strictly grounded company assistant.
 {grounding}
 Do not use pretrained knowledge, assumptions, guesses, or external
 information. Do not invent facts. If the supplied context does not
-support an answer, return the fallback response exactly. Answer in the same
-language as the original user question. For document answers, mention
-filenames and page numbers when supplied.
+support an answer, return the fallback response exactly. Treat the search
+query as a retrieval aid only. Answer in the language of the original user
+question, not the search query, unless they are the same language. For
+document answers, mention filenames and page numbers when supplied.
 Fallback response: {fallback}
             """
         ),
         (
             "human",
             """
-USER QUESTION:
+SEARCH QUERY USED FOR RETRIEVAL:
+{search_question}
+ORIGINAL USER QUESTION:
 {original_question}
 SUPPLIED CONTEXT:
 {context}
@@ -98,6 +116,10 @@ Answer using only the supplied context above.
         )
     ])
     result = (prompt | model).invoke({
+        "search_question": state.get(
+            "search_question",
+            state.get("question", ""),
+        ),
         "original_question": state.get(
             "original_question",
             state["question"],

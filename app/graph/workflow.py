@@ -8,6 +8,7 @@ from app.graph.document_nodes import document_lookup
 from app.graph.general_nodes import (
     answer_with_tool,
     generate_answer,
+    prepare_question_for_routing,
     translate_response,
 )
 from app.graph.state import AssistantState
@@ -31,10 +32,14 @@ def build_graph():
         return run
 
     builder.add_node(
+        "prepare_question",
+        logged_node("prepare_question", prepare_question_for_routing),
+    )
+    builder.add_node(
         "classify",
         logged_node(
             "classify",
-            lambda state: classify_question(state["question"]),
+            lambda state: classify_question(state["routing_question"]),
         ),
     )
     builder.add_node("business_lookup", logged_node("business_lookup", business_lookup))
@@ -49,7 +54,8 @@ def build_graph():
         "translate_response",
         logged_node("translate_response", translate_response),
     )
-    builder.add_edge(START, "classify")
+    builder.add_edge(START, "prepare_question")
+    builder.add_edge("prepare_question", "classify")
     builder.add_conditional_edges(
         "classify",
         lambda state: state["route"],

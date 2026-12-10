@@ -8,7 +8,7 @@ from app.tools import search_business_data
 # BUSINESS DATA RETRIEVAL
 def business_lookup(state: AssistantState):
     records = search_business_data.invoke(
-        {"question": state["question"]}
+        {"question": state.get("routing_question", state["question"])}
     )
     parsed_records = json.loads(records)
     if not isinstance(parsed_records, dict):

@@ -24,7 +24,7 @@
 <header class="topbar"><div><small>AI WORKSPACE</small><h1>Knowledge Assistant</h1></div><span class="model"><i class="dot"></i> Grounded · LangGraph</span></header>
 <section class="chat" id="chat">
   <div class="welcome" id="welcome"><div class="spark">✦</div><small>AGENTIC RAG + AZURE OPENAI</small>
-  <h2>How can I help you today?</h2><p>Ask about indexed company documents or sample business records. Calculations and current time are handled by tools.</p>
+  <h2>How can I help you today?</h2><p>Ask about indexed company documents or sample business records in a supported language. Calculations, weather, and current time are handled by tools.</p>
   <div class="cards">
     <button data-prompt="What is the status of order ORD-1002?"><b>Track an order</b><span>Check an order's current status</span></button>
     <button data-prompt="Show me the customers in the sample dataset."><b>Explore customers</b><span>Look through sample customer records</span></button>
@@ -32,7 +32,7 @@
     <button data-prompt="How do I upload and search company documents?"><b>Ask about documents</b><span>Use your uploaded knowledge base</span></button>
   </div></div><div class="messages" id="messages" aria-live="polite"></div>
 </section>
-<footer class="composer-wrap"><form id="form" class="composer"><textarea id="input" rows="1" maxlength="6000" placeholder="Message your AI assistant..." aria-label="Message"></textarea><select id="responseLanguage" aria-label="Response language" title="Translate the answer to this language"><option value="">Document language</option><option value="EN">English</option><option value="HI">Hindi</option><option value="ES">Spanish</option><option value="FR">French</option><option value="DE">German</option><option value="IT">Italian</option><option value="PT-BR">Portuguese (Brazil)</option><option value="JA">Japanese</option><option value="ZH">Chinese</option></select><button id="send" aria-label="Send">↑</button></form><p class="note">AI-generated responses can contain mistakes. Verify important business information.</p></footer>
+<footer class="composer-wrap"><form id="form" class="composer"><textarea id="input" rows="1" maxlength="6000" placeholder="Message your AI assistant..." aria-label="Message"></textarea><select id="responseLanguage" aria-label="Response language" title="Choose a response language, or follow the language of your question"><option value="">Auto-detect</option><option value="AR">Arabic</option><option value="DE">German</option><option value="EN-US">English (US)</option><option value="EN-GB">English (UK)</option><option value="ES">Spanish</option><option value="FR">French</option><option value="HI">Hindi</option><option value="IT">Italian</option><option value="JA">Japanese</option><option value="KO">Korean</option><option value="NL">Dutch</option><option value="PT-BR">Portuguese (Brazil)</option><option value="RU">Russian</option><option value="TH">Thai</option><option value="ZH">Chinese</option></select><button id="send" aria-label="Send">↑</button></form><p class="note">Ask in any detected language—tool requests are translated for routing, and replies follow your language by default. AI-generated responses can contain mistakes.</p></footer>
 </main></div>
 <script>
 const form=document.querySelector("#form"),input=document.querySelector("#input"),send=document.querySelector("#send");
