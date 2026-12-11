@@ -59,6 +59,14 @@ languages from the question. Grounded AI answers are prompted in that
 language; tool results and fallback messages are translated through DeepL
 when necessary.
 
+The admin chat-history display language caches translated question and answer
+text in MongoDB, keyed by source-text hash and target language. Re-selecting a
+language reuses cached translations; only uncached text/language pairs call
+DeepL. Configure `MONGODB_URI` (for example, `mongodb://localhost:27017`) and
+optionally `MONGODB_DATABASE` (defaults to `company_ai_assistant`) to use this
+cache. MongoDB is required when displaying admin history in a language other
+than English.
+
 Set both `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env` to enable access to
 the admin panel at `/admin`; leave them blank to keep admin access disabled.
 Use a strong, unique password. Chat history is stored at `CHAT_HISTORY_PATH`

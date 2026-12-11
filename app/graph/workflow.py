@@ -65,6 +65,7 @@ def build_graph():
             "tool_datetime": "answer_with_tool",
             "tool_calculate": "answer_with_tool",
             "tool_weather": "answer_with_tool",
+            "general": "answer_with_tool",
         },
     )
     builder.add_edge("business_lookup", "answer_business")

@@ -15,6 +15,11 @@ BUSINESS_FALLBACK_RESPONSE = (
     "I couldn't find matching customer or order records. "
     "Please check the identifier or try a more specific query."
 )
+GENERAL_RESPONSE = (
+    "Hello! I can help with company documents, customer and order records, "
+    "calculations, weather, and the current date and time. What would you "
+    "like to check?"
+)
 
 
 def prepare_question_for_routing(state: AssistantState):
@@ -33,7 +38,9 @@ def prepare_question_for_routing(state: AssistantState):
 
 def answer_with_tool(state: AssistantState):
     logger.info("Starting tool answer for route %s", state.get("route", "unknown"))
-    if state.get("route") == "tool_datetime":
+    if state.get("route") == "general":
+        answer = GENERAL_RESPONSE
+    elif state.get("route") == "tool_datetime":
         answer = get_current_datetime.invoke({})
     elif state.get("route") == "tool_weather":
         location = state.get("weather_location", "")

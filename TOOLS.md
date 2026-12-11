@@ -5,6 +5,13 @@ tools read the 100 fictional customer records and 200 fictional orders in
 `data/sample_data.json`. Their results are returned as JSON strings unless
 noted otherwise.
 
+The chat workflow routes recognized weather, calculation, date/time, and
+business-data requests to their tools before considering document retrieval.
+Business lookups use the matching ID, list, summary, or date-range tool when
+the request is specific enough, and otherwise use `search_business_data`.
+Greetings and capability questions are answered without a vector search.
+Questions that need uploaded company knowledge are sent to ChromaDB.
+
 ## Business data
 
 ### `search_business_data`

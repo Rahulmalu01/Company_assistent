@@ -12,6 +12,15 @@
       <span class="admin-logo" aria-hidden="true">AI</span>
       <span><b>Company AI</b><small>ADMIN CONSOLE</small></span>
     </a>
+    <label class="language-control admin-language-control" for="displayLanguage"><span>DISPLAY LANGUAGE</span>
+      <select id="displayLanguage" aria-label="Chat display language">
+        <option value="EN" selected>English (default)</option><option value="HI">Hindi</option>
+        <option value="ES">Spanish</option><option value="FR">French</option>
+        <option value="DE">German</option><option value="IT">Italian</option>
+        <option value="PT-BR">Portuguese (Brazil)</option>
+        <option value="JA">Japanese</option><option value="ZH">Chinese</option>
+      </select>
+    </label>
     <a class="admin-home" href="/">Back to workspace <span aria-hidden="true">↗</span></a>
   </header>
 
@@ -44,15 +53,6 @@
           <p>Search and review conversations from your knowledge workspace.</p>
         </div>
         <div class="dashboard-actions">
-          <label class="language-control" for="displayLanguage"><span>DISPLAY LANGUAGE</span>
-            <select id="displayLanguage" aria-label="Chat display language">
-              <option value="EN">English</option><option value="HI">Hindi</option>
-              <option value="ES">Spanish</option><option value="FR">French</option>
-              <option value="DE">German</option><option value="IT">Italian</option>
-              <option value="PT-BR">Portuguese (Brazil)</option>
-              <option value="JA">Japanese</option><option value="ZH">Chinese</option>
-            </select>
-          </label>
           <button id="refreshHistory" class="refresh-button" type="button" aria-label="Refresh chat history"><span aria-hidden="true">↻</span> Refresh</button>
         </div>
       </div>

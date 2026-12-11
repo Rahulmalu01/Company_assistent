@@ -145,7 +145,7 @@ def test_admin_history_requires_auth_and_translates_chat(tmp_path, monkeypatch):
         translations.append((text, language))
         return f"{language}: {text}"
 
-    monkeypatch.setattr("app.web.translate_text", translate)
+    monkeypatch.setattr("app.web.get_cached_translation", translate)
     client = TestClient(app)
 
     assert client.get("/api/v1/admin/chats").status_code == 401

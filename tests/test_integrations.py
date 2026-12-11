@@ -17,7 +17,7 @@ from app.graph.general_nodes import (
     translate_response,
 )
 from app.graph.workflow import build_graph
-from app.services import translation, weather
+from app.services import translation, translation_cache, weather
 from app.services.http_client import urlopen_with_retry
 from app.services.language import detect_language
 from app.services.translation import translate_text
@@ -193,7 +193,62 @@ def test_business_lookup_uses_the_translated_routing_question():
     })
 
     records = json.loads(result["business_context"])
-    assert records["orders"][0]["order_id"] == "ORD-1002"
+    assert records["order"]["order_id"] == "ORD-1002"
+    assert records["customer"]["name"] == "Mira Shah"
+
+
+def test_business_lookup_dispatches_filtered_list_tools():
+    all_customers = business_lookup({
+        "question": "Show me the customers in the sample dataset.",
+        "routing_question": "Show me the customers in the sample dataset.",
+    })
+    assert len(json.loads(all_customers["business_context"])["customers"]) == 100
+
+    customers = business_lookup({
+        "question": "Show me customers in Mumbai with segment SMB",
+        "routing_question": "Show me customers in Mumbai with segment SMB",
+    })
+    customer_records = json.loads(customers["business_context"])["customers"]
+    assert customer_records
+    assert all(
+        customer["city"] == "Mumbai" and customer["segment"] == "SMB"
+        for customer in customer_records
+    )
+
+    orders = business_lookup({
+        "question": "List orders with status shipped for customer CUS-003",
+        "routing_question": "List orders with status shipped for customer CUS-003",
+    })
+    order_records = json.loads(orders["business_context"])["orders"]
+    assert order_records
+    assert all(
+        order["status"] == "Shipped" and order["customer_id"] == "CUS-003"
+        for order in order_records
+    )
+
+
+def test_business_lookup_dispatches_summary_and_date_range_tools():
+    sales = business_lookup({
+        "question": "How much revenue did we make?",
+        "routing_question": "How much revenue did we make?",
+    })
+    sales_summary = json.loads(sales["business_context"])
+    assert sales_summary["order_count"] == 200
+    assert sales_summary["total_revenue_inr"] > 0
+
+    products = business_lookup({
+        "question": "What are sales by product?",
+        "routing_question": "What are sales by product?",
+    })
+    product_summary = json.loads(products["business_context"])
+    assert product_summary["products"]
+
+    date_range = business_lookup({
+        "question": "List orders from 2026-11-02 to 2026-11-05",
+        "routing_question": "List orders from 2026-11-02 to 2026-11-05",
+    })
+    orders = json.loads(date_range["business_context"])["orders"]
+    assert [order["order_id"] for order in orders] == ["ORD-1002", "ORD-1003"]
 
 
 def test_tool_response_is_translated_to_detected_language(monkeypatch):
@@ -264,6 +319,51 @@ def test_deepl_translation_requires_key(monkeypatch):
         translate_text("Hello", "FR")
 
 
+def test_translation_cache_only_translates_new_text_and_language(monkeypatch):
+    class MemoryCollection:
+        def __init__(self):
+            self.documents = {}
+
+        def find_one(self, query):
+            return self.documents.get(query["_id"])
+
+        def insert_one(self, document):
+            self.documents[document["_id"]] = document
+
+    collection = MemoryCollection()
+    calls = []
+
+    monkeypatch.setattr(
+        translation_cache,
+        "_get_collection",
+        lambda: collection,
+    )
+    monkeypatch.setattr(
+        translation_cache,
+        "translate_text",
+        lambda text, language: calls.append((text, language))
+        or f"{language}: {text}",
+    )
+
+    assert translation_cache.get_cached_translation("Hello", "FR") == "FR: Hello"
+    assert translation_cache.get_cached_translation("Hello", "FR") == "FR: Hello"
+    assert translation_cache.get_cached_translation("Hello", "DE") == "DE: Hello"
+
+    assert calls == [("Hello", "FR"), ("Hello", "DE")]
+    assert len(collection.documents) == 2
+    assert all(
+        "Hello" not in document
+        for document in collection.documents.values()
+    )
+
+
+def test_translation_cache_requires_mongodb_uri(monkeypatch):
+    monkeypatch.setenv("MONGODB_URI", "")
+
+    with pytest.raises(RuntimeError, match="MONGODB_URI"):
+        translation_cache.get_cached_translation("Hello", "FR")
+
+
 def test_selected_response_language_translates_final_answer(monkeypatch):
     calls = []
     monkeypatch.setattr(
@@ -329,6 +429,19 @@ def test_admin_panel_is_served():
 
     assert response.status_code == 200
     assert "Chat history" in response.text
+    assert response.text.count('id="displayLanguage"') == 1
+    assert '<option value="EN" selected>English (default)</option>' in response.text
+    assert response.text.index('id="displayLanguage"') < response.text.index(
+        'id="loginView"'
+    )
+
+
+def test_chat_page_shows_weather_and_calculator_tool_examples():
+    response = TestClient(app).get("/")
+
+    assert response.status_code == 200
+    assert 'data-prompt="What is the current weather in Mumbai?"' in response.text
+    assert 'data-prompt="What is 12 multiplied by 3?"' in response.text
 
 
 def test_weather_request_routes_and_returns_open_meteo_result(monkeypatch):

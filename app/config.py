@@ -21,6 +21,8 @@ class Settings:
     hf_token: str = ""
     deepl_api_key: str = ""
     deepl_api_url: str = "https://api-free.deepl.com"
+    mongodb_uri: str = ""
+    mongodb_database: str = "company_ai_assistant"
     document_language: str = "EN"
     chat_history_path: str = "./data/chat_history.sqlite3"
     admin_username: str = ""
@@ -88,6 +90,11 @@ def get_settings() -> Settings:
             "DEEPL_API_URL",
             "https://api-free.deepl.com",
         ).strip().rstrip("/") or "https://api-free.deepl.com",
+        mongodb_uri=os.getenv("MONGODB_URI", "").strip(),
+        mongodb_database=(
+            os.getenv("MONGODB_DATABASE", "company_ai_assistant").strip()
+            or "company_ai_assistant"
+        ),
         document_language=(
             os.getenv("DOCUMENT_LANGUAGE", "EN").strip().upper() or "EN"
         ),

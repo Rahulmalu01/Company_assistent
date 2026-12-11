@@ -17,7 +17,7 @@ from app.graph import build_graph
 from app.services.chat_history import get_chats, save_chat
 from app.services.ingestion import ALLOWED, ingest_file
 from app.services.language import detect_language
-from app.services.translation import translate_text
+from app.services.translation_cache import get_cached_translation
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -220,8 +220,14 @@ def admin_chats(
         )
         if language != "EN":
             for chat in chats:
-                chat["question"] = translate_text(chat["question"], language)
-                chat["answer"] = translate_text(chat["answer"], language)
+                chat["question"] = get_cached_translation(
+                    chat["question"],
+                    language,
+                )
+                chat["answer"] = get_cached_translation(
+                    chat["answer"],
+                    language,
+                )
     except RuntimeError as exc:
         logger.exception("Admin chat-history query failed")
         raise HTTPException(503, str(exc)) from exc
