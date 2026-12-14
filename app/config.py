@@ -48,9 +48,7 @@ def get_settings() -> Settings:
         raise ValueError("CHUNK_SIZE must be greater than zero.")
 
     if chunk_overlap < 0 or chunk_overlap >= chunk_size:
-        raise ValueError(
-            "CHUNK_OVERLAP must be non-negative and smaller than CHUNK_SIZE."
-        )
+        raise ValueError("CHUNK_OVERLAP must be non-negative and smaller than CHUNK_SIZE.")
 
     if retrieval_k <= 0:
         raise ValueError("RETRIEVAL_K must be greater than zero.")
@@ -95,9 +93,7 @@ def get_settings() -> Settings:
             os.getenv("MONGODB_DATABASE", "company_ai_assistant").strip()
             or "company_ai_assistant"
         ),
-        document_language=(
-            os.getenv("DOCUMENT_LANGUAGE", "EN").strip().upper() or "EN"
-        ),
+        document_language=(os.getenv("DOCUMENT_LANGUAGE", "EN").strip().upper() or "EN"),
         chat_history_path=(
             os.getenv("CHAT_HISTORY_PATH", "./data/chat_history.sqlite3").strip()
             or "./data/chat_history.sqlite3"
